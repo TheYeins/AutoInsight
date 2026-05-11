@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>질적 데이터 분석 시스템</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+  <!-- Load order matters: tweaks → constants → screens -->
+  <script type="text/babel" src="tweaks-panel.jsx"></script>
+  <script type="text/babel" src="constants.jsx"></script>
+  <script type="text/babel" src="screen1.jsx"></script>
+  <script type="text/babel" src="screen2.jsx"></script>
+  <script type="text/babel" src="screen3.jsx"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; }
+    body { font-family: 'Inter', sans-serif; background: #f5f5f7; }
+    .app-root { width: 100vw; height: 100vh; background: #fff; position: relative; overflow: hidden; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fillBar { from { width: 0; } to { width: var(--target-w); } }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState } = React;
+
+// Screen components are registered on window by their respective files.
+const Screen1 = window.Screen1;
+const Screen2 = window.Screen2;
+const Screen3 = window.Screen3;
+
+function App() {
+  const [screen, setScreen] = useState(1);
+  const [session, setSession] = useState(null);
+  const tweakResult = window.useTweaks ? window.useTweaks(TWEAK_DEFAULTS) : null;
+  const tweaks = Array.isArray(tweakResult) ? tweakResult[0] : (tweakResult?.tweaks || TWEAK_DEFAULTS);
+  const setTweak = Array.isArray(tweakResult) ? tweakResult[1] : (tweakResult?.setTweak || (() => {}));
+  const TweaksPanel = window.TweaksPanel || (({children}) => null);
+
+  return (
+    <div className="app-root">
+      <div style={{ position:'absolute', top:0, left:0, right:0, height: screen===3 ? 0 : 48, display:'flex', alignItems:'center', justifyContent:'center', gap:0, zIndex:10, overflow:'hidden', transition:'height 0.3s' }}>
+        {screen > 1 && (
+          <div style={{ display:'flex', alignItems:'center', gap:6, padding:'0 16px', height:'100%' }}>
+            {[1,2,3].map(s => (
+              <React.Fragment key={s}>
+                <div style={{
+                  width:28, height:28, borderRadius:'50%',
+                  background: s <= screen ? '#0F172A' : C.gray,
+                  color:'#fff', display:'flex', alignItems:'center', justifyContent:'center',
+                  fontSize:12, fontWeight:700,
+                }}>{s}</div>
+                {s < 3 && <div style={{ width:40, height:2, background: s < screen ? '#0F172A' : C.gray, borderRadius:1 }}/>}
+              </React.Fragment>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div style={{ position:'absolute', inset:0, paddingTop: screen===3 ? 0 : 48 }}>
+        {screen===1 && <Screen1
+          onCreated={(s) => { setSession(s); setScreen(2); }}
+          onDemo={() => { setSession({ sessionId:'demo', raw:DEMO_RAW, demoResults:DEMO_RESULTS }); setScreen(3); }}
+          tweaks={tweaks}
+        />}
+        {screen===2 && <Screen2 session={session} onDone={() => setScreen(3)} />}
+        {screen===3 && <Screen3 session={session} tweaks={tweaks}/>}
+      </div>
+
+      <TweaksPanel>
+        <window.TweakSection label="모델 & 분석">
+          <window.TweakSelect
+            label="기본 모델"
+            value={tweaks.model}
+            options={MODELS}
+            onChange={v => setTweak('model', v)}
+          />
+        </window.TweakSection>
+        <window.TweakSection label="화면">
+          <window.TweakColor
+            label="강조 색상"
+            value={tweaks.accentColor}
+            onChange={v => setTweak('accentColor', v)}
+          />
+          <window.TweakToggle
+            label="Raw 데이터 표시"
+            value={tweaks.showRawData !== false}
+            onChange={v => setTweak('showRawData', v)}
+          />
+        </window.TweakSection>
+        <window.TweakSection label="화면 이동">
+          <window.TweakButton label="1화면: 업로드" onClick={() => setScreen(1)}/>
+          <window.TweakButton label="2화면: 분석 진행" onClick={() => setScreen(2)}/>
+          <window.TweakButton label="3화면: 결과" onClick={() => setScreen(3)}/>
+        </window.TweakSection>
+      </TweaksPanel>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
